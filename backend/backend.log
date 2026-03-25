@@ -1,0 +1,8 @@
+INFO:     Started server process [278449]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8002 (Press CTRL+C to quit)
+INFO:     127.0.0.1:47188 - "GET /health HTTP/1.1" 200 OK
+/home/whysooraj/Documents/amphan/backend/venv/lib/python3.14/site-packages/pennylane/devices/device_api.py:201: PennyLaneDeprecationWarning: Setting shots on device is deprecated. Please use the `set_shots` transform on the respective QNode instead.
+  warnings.warn(
+INFO:     127.0.0.1:47198 - "GET /optimize HTTP/1.1" 200 OK

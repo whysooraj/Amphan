@@ -1,0 +1,6 @@
+/* Reset index.css to allow App.css to control the layout */
+body, html, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
