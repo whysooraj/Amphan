@@ -15,7 +15,7 @@ let DefaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = DefaultIcon;
 
-const MapView = ({ data, simData, activeMode, onStormDrag }) => {
+const MapView = ({ data, simData, activeMode, onStormDrag, onShelterDrag }) => {
     if (!data) return null;
 
     const { villages, shelters, qaoa, baseline } = data;
