@@ -19,7 +19,7 @@ def build_qubo(graph, villages, shelters, capacity_penalty=10.0, assignment_pena
             edge_data = graph.get_edge_data(v["id"], s["id"])
             if edge_data:
                 weight = edge_data["weight"]
-                Q[idx(i,j), idx(i,j)] -= weight  # diagonal (linear term)
+                Q[idx(i,j), idx(i,j)] += weight  # diagonal (linear term)
 
     # --- Term 2: each village assigned to exactly one shelter ---
     for i in range(n_villages):
@@ -32,11 +32,12 @@ def build_qubo(graph, villages, shelters, capacity_penalty=10.0, assignment_pena
     # --- Term 3: soft capacity constraint ---
     for j, s in enumerate(shelters):
         cap = s["capacity"]
+        if cap <= 0:
+            raise ValueError(f"Shelter {s['id']} capacity must be positive")
         for i1, v1 in enumerate(villages):
             for i2, v2 in enumerate(villages):
-                if i1 != i2:
-                    pop_product = (v1["population"] / 1000) * (v2["population"] / 1000)
-                    Q[idx(i1,j), idx(i2,j)] += capacity_penalty * pop_product / (cap / 1000) ** 2
+                pop_product = (v1["population"] / 1000) * (v2["population"] / 1000)
+                Q[idx(i1,j), idx(i2,j)] += capacity_penalty * pop_product / (cap / 1000) ** 2
 
     # Make upper triangular (QUBO convention)
     Q = np.triu(Q + Q.T - np.diag(np.diag(Q)))

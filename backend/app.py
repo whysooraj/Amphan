@@ -1,7 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-import json
+from pydantic import BaseModel, Field
+from typing import List, Optional
 
 from data_loader import load_fani_data
 from graph_builder import build_evacuation_graph
@@ -18,22 +18,46 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class TrackPoint(BaseModel):
+    time: Optional[str] = None
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    wind_kmh: Optional[float] = Field(None, ge=0.0)
+
+class Village(BaseModel):
+    id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    population: int = Field(..., ge=0, le=10_000_000)
+
+class Shelter(BaseModel):
+    id: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    capacity: int = Field(..., gt=0, le=10_000_000)
+
 class OptimizeRequest(BaseModel):
-    p: int = 2
-    max_iter: int = 150
-    capacity_penalty: float = 10.0
-    assignment_penalty: float = 8.0
-    storm_track: list = None
-    villages: list = None
-    shelters: list = None
+    p: int = Field(2, ge=1, le=10)
+    max_iter: int = Field(150, ge=1, le=500)
+    capacity_penalty: float = Field(10.0, ge=0.0, le=1000.0)
+    assignment_penalty: float = Field(8.0, ge=0.0, le=1000.0)
+    storm_track: Optional[List[TrackPoint]] = Field(None, min_length=2)
+    villages: Optional[List[Village]] = Field(None, min_length=1)
+    shelters: Optional[List[Shelter]] = Field(None, min_length=1)
 
 @app.post("/optimize")
 def optimize(req: OptimizeRequest):
     # 1. Load data
     data = load_fani_data()
-    villages = req.villages if req.villages else data["villages"]
-    shelters = req.shelters if req.shelters else data["shelters"]
-    track = req.storm_track if req.storm_track else data["track"]
+    villages = [v.model_dump() for v in req.villages] if req.villages else data["villages"]
+    shelters = [s.model_dump() for s in req.shelters] if req.shelters else data["shelters"]
+    track = [t.model_dump() for t in req.storm_track] if req.storm_track else data["track"]
+    if len({v["id"] for v in villages}) != len(villages):
+        raise HTTPException(status_code=400, detail="Duplicate village ids")
+    if len({s["id"] for s in shelters}) != len(shelters):
+        raise HTTPException(status_code=400, detail="Duplicate shelter ids")
 
     # 2. Build graph (with potentially updated track)
     # We need a modified build_evacuation_graph that takes parameters
@@ -51,7 +75,7 @@ def optimize(req: OptimizeRequest):
     bitstring, qaoa_cost, cost_history = run_qaoa(
         Q, n_vars, p=req.p, max_iter=req.max_iter
     )
-    qaoa_assignment = decode_assignment(bitstring, villages, shelters)
+    qaoa_assignment = decode_assignment(bitstring, villages, shelters, graph=G)
     qaoa_time = compute_clearance_time(qaoa_assignment, villages, shelters, G)
 
     # 5. Run baseline
